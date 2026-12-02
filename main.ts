@@ -1159,7 +1159,7 @@ class BP {
 
 
 function runAll() {
-  const TOTAL_BUDGET = Math.floor(Number(process.env.SOLVER_TOTAL_BUDGET ?? 100_000_000));
+  const TOTAL_BUDGET = Math.floor(Number(process.env.SOLVER_TOTAL_BUDGET ?? 60_000_000));
   const WALL_MS = Math.floor(Number(process.env.SOLVER_WALL_MS ?? 0));
   const global = new Budget(TOTAL_BUDGET, WALL_MS > 0 ? Date.now() + WALL_MS : Infinity);
   const ids = existsSync(I) ? readdirSync(I).sort() : [];
