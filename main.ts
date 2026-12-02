@@ -1159,20 +1159,30 @@ class BP {
 
 
 function runAll() {
-  const TOTAL_BUDGET = Math.floor(Number(process.env.SOLVER_TOTAL_BUDGET ?? 60_000_000));
+  const TOTAL_BUDGET = Math.floor(Number(process.env.SOLVER_TOTAL_BUDGET ?? 100_000_000));
   const WALL_MS = Math.floor(Number(process.env.SOLVER_WALL_MS ?? 0));
   const global = new Budget(TOTAL_BUDGET, WALL_MS > 0 ? Date.now() + WALL_MS : Infinity);
   const ids = existsSync(I) ? readdirSync(I).sort() : [];
   let worstMs = 0, okCount = 0;
   const t0 = Date.now();
+  // pre-parse so budget shares can be weighted by puzzle area (big boards need
+  // super-linearly more work; an even split starves them)
+  const puzzles = ids.map((id) => parsePuzzle(readFileSync(join(I, id, 'puzzle.txt'), 'utf8')));
+  const areas = puzzles.map((p) => {
+    const a = p.width * p.height;
+    return Math.pow(a, 1.35); // superlinear weight: search space grows faster than cells
+  });
+  let areaTotal = areas.reduce((s, v) => s + v, 0);
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i]!;
-    const p = parsePuzzle(readFileSync(join(I, id, 'puzzle.txt'), 'utf8'));
+    const p = puzzles[i]!;
     const t1 = Date.now();
     const remainN = ids.length - i;
     const remainMs = global.deadline - t1;
     const instMs = Math.max(1_500, Math.floor(remainMs / remainN) + Math.floor((remainMs - (remainN - 1) * 1_500) / (2 * remainN)));
-    const share = new Share(global, Math.max(100_000, Math.ceil(global.left / Math.max(1, remainN))), t1 + instMs);
+    const frac = areaTotal > 0 ? areas[i]! / areaTotal : 1 / remainN;
+    areaTotal -= areas[i]!;
+    const share = new Share(global, Math.max(100_000, Math.ceil(global.left * frac)), t1 + instMs);
     let grid: Int8Array, ok: boolean, info: string;
     try {
       ({ grid, ok, info } = solveInstance(p, share));
